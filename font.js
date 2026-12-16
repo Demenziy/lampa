@@ -2,13 +2,20 @@
     'use strict';
 
     function startPlugin() {
-        var link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = 'https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wdth,wght,ROND@110,400..900,100&display=swap';
-        document.head.appendChild(link);
-
         var style = document.createElement('style');
-        style.innerHTML = 'body, button, input, textarea, .card__title, .full-start-new__title, .full-descr__text { font-family: "Google Sans Flex", sans-serif !important; font-variation-settings: "ROND" 100, "wdth" 110 !important; }';
+        style.innerHTML = [
+            '@font-face {',
+            '  font-family: "Google Sans Flex";',
+            '  src: url("https://cdn.jsdelivr.net/gh/sosauce/Cinnamon@main/app/src/main/res/font/google_sans_flex.ttf") format("truetype");',
+            '  font-weight: 100 900;',
+            '  font-style: normal;',
+            '  font-display: swap;',
+            '}',
+            'body, button, input, textarea, .card__title, .full-start-new__title, .full-descr__text, .settings-param__name, .menu__text, .head__title {',
+            '  font-family: "Google Sans Flex", sans-serif !important;',
+            '  font-variation-settings: "ROND" 100, "wdth" 110 !important;',
+            '}'
+        ].join('\n');
         document.head.appendChild(style);
     }
 
