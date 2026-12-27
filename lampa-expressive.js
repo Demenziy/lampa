@@ -1,0 +1,1345 @@
+(function () {
+    'use strict';
+
+    if (window.lampa_expressive_loaded) return;
+    window.lampa_expressive_loaded = true;
+
+    /* ==========================================================================
+       1. CONSTANTS, STORAGE & SETTINGS
+       ========================================================================== */
+    var PREFIX = 'lexp_';
+    var DEFAULT_FOLDERS = [
+        { id: 'watch', name: 'Хочу посмотреть', items: [] },
+        { id: 'loved', name: 'Любимое', items: [] },
+        { id: 'series', name: 'Сериалы', items: [] }
+    ];
+
+    var DEFAULT_REZKA_PROXY = 'https://worker-patient-dream-26d8.bdvburik.workers.dev:8443/';
+
+    var logoCache = {};
+    var commentsCache = {};
+
+    function getStorage(key, fallback) {
+        try {
+            return Lampa.Storage.get(key, fallback);
+        } catch (e) {
+            return fallback;
+        }
+    }
+
+    function setStorage(key, value) {
+        try {
+            Lampa.Storage.set(key, value);
+        } catch (e) {}
+    }
+
+    function getRezkaSettings() {
+        var host = (getStorage('rezka_comment_host', 'https://rezka.ag') || 'https://rezka.ag')
+            .trim()
+            .replace(/\/+$/, '');
+        var cookie = (getStorage('rezka_comment_cookie', '') || '').trim();
+        var proxy = (getStorage('rezka_comment_proxy', DEFAULT_REZKA_PROXY) || DEFAULT_REZKA_PROXY).trim();
+        if (proxy && proxy.charAt(proxy.length - 1) !== '/') proxy += '/';
+        return { host: host, cookie: cookie, proxy: proxy };
+    }
+
+    function getFolders() {
+        var folders = getStorage(PREFIX + 'fav_folders', null);
+        if (!Array.isArray(folders) || !folders.length) {
+            folders = JSON.parse(JSON.stringify(DEFAULT_FOLDERS));
+            setStorage(PREFIX + 'fav_folders', folders);
+        }
+        return folders;
+    }
+
+    function saveFolders(folders) {
+        setStorage(PREFIX + 'fav_folders', folders);
+    }
+
+    function normalizeCard(movie) {
+        return {
+            id: movie.id,
+            title: movie.title || movie.name || 'Без названия',
+            original_title: movie.original_title || movie.original_name || '',
+            name: movie.name || '',
+            poster_path: movie.poster_path || '',
+            release_date: movie.release_date || movie.first_air_date || '',
+            vote_average: movie.vote_average || 0,
+            media_type: movie.name ? 'tv' : 'movie'
+        };
+    }
+
+    function tmdbPoster(path, size) {
+        if (!path) return '';
+        var sz = size || 'w780';
+        var url = 't/p/' + sz + (path.charAt(0) === '/' ? path : '/' + path);
+        try {
+            return Lampa.TMDB.image(url);
+        } catch (e) {
+            return 'https://image.tmdb.org/' + url;
+        }
+    }
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function registerSettings() {
+        try {
+            Lampa.SettingsApi.addComponent({
+                component: 'lampa_expressive',
+                name: 'Expressive Mobile',
+                icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><line x1="9" y1="18" x2="15" y2="18"/></svg>'
+            });
+
+            Lampa.SettingsApi.addParam({
+                component: 'lampa_expressive',
+                param: {
+                    name: PREFIX + 'enabled',
+                    type: 'trigger',
+                    default: true
+                },
+                field: {
+                    name: 'Мобильный интерфейс',
+                    description: 'Включить Material 3 Expressive карточку и нижнюю навигацию'
+                },
+                onChange: function (val) {
+                    document.body.classList.toggle('lexp-enabled', !!val);
+                }
+            });
+
+            Lampa.SettingsApi.addParam({
+                component: 'lampa_expressive',
+                param: {
+                    name: PREFIX + 'logo_mode',
+                    type: 'select',
+                    values: {
+                        logo_only: 'Только логотип',
+                        logo_and_text: 'Логотип и название'
+                    },
+                    default: 'logo_only'
+                },
+                field: {
+                    name: 'Отображение логотипа TMDB',
+                    description: 'Подменять заголовок официальным логотипом фильма'
+                }
+            });
+
+            Lampa.SettingsApi.addParam({
+                component: 'lampa_expressive',
+                param: {
+                    name: 'rezka_comment_host',
+                    type: 'input',
+                    placeholder: 'https://rezka.ag',
+                    values: getStorage('rezka_comment_host', 'https://rezka.ag'),
+                    default: 'https://rezka.ag'
+                },
+                field: {
+                    name: 'HDRezka: зеркало',
+                    description: 'Общий ключ с rezkacomment.js'
+                },
+                onChange: function (v) { setStorage('rezka_comment_host', v); }
+            });
+
+            Lampa.SettingsApi.addParam({
+                component: 'lampa_expressive',
+                param: {
+                    name: 'rezka_comment_cookie',
+                    type: 'input',
+                    placeholder: 'cookie из браузера',
+                    values: getStorage('rezka_comment_cookie', ''),
+                    default: ''
+                },
+                field: {
+                    name: 'HDRezka: Cookie',
+                    description: 'Нужно для обхода защиты от ботов'
+                },
+                onChange: function (v) { setStorage('rezka_comment_cookie', v); }
+            });
+
+            Lampa.SettingsApi.addParam({
+                component: 'lampa_expressive',
+                param: {
+                    name: 'rezka_comment_proxy',
+                    type: 'input',
+                    placeholder: DEFAULT_REZKA_PROXY,
+                    values: getStorage('rezka_comment_proxy', DEFAULT_REZKA_PROXY),
+                    default: DEFAULT_REZKA_PROXY
+                },
+                field: {
+                    name: 'HDRezka: CORS прокси',
+                    description: 'Cloudflare Worker со слешем на конце'
+                },
+                onChange: function (v) { setStorage('rezka_comment_proxy', v); }
+            });
+        } catch (e) {}
+    }
+
+    /* ==========================================================================
+       2. MATERIAL 3 EXPRESSIVE STYLES (GPU-only animations, no heavy blur)
+       ========================================================================== */
+    function injectStyles() {
+        if (document.getElementById('lexp-styles')) return;
+        var css = `
+:root {
+    --lexp-bg: #0f0f14;
+    --lexp-surface: #181820;
+    --lexp-surface-hi: #22222d;
+    --lexp-surface-top: #2c2c3a;
+    --lexp-primary: #c9bdff;
+    --lexp-primary-ink: #1e1640;
+    --lexp-primary-container: #39305c;
+    --lexp-on-container: #ece6ff;
+    --lexp-ink: #f4f2f8;
+    --lexp-ink-dim: #a9a4b8;
+    --lexp-border: rgba(255, 255, 255, 0.08);
+    --lexp-radius-xl: 28px;
+    --lexp-radius-lg: 20px;
+    --lexp-radius-pill: 999px;
+    --lexp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Hide TV/desktop chrome clutter when active on mobile */
+body.lexp-enabled .head__actions .open--search,
+body.lexp-enabled .head__actions .open--settings {
+    opacity: 0.9;
+}
+body.lexp-enabled .full-start__background {
+    display: none !important;
+}
+body.lexp-enabled .view--torrent,
+body.lexp-enabled .full-start__button.view--torrent {
+    display: none !important;
+}
+
+/* Floating Bottom Navigation Pill */
+#lexp-nav {
+    position: fixed;
+    left: 50%;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    transform: translate3d(-50%, 0, 0);
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px;
+    border-radius: var(--lexp-radius-pill);
+    background: #1c1b24;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+    will-change: transform;
+    transition: transform 0.28s var(--lexp-ease), opacity 0.22s ease;
+    max-width: calc(100vw - 24px);
+}
+#lexp-nav.lexp-nav--hidden {
+    transform: translate3d(-50%, 140%, 0);
+    opacity: 0;
+    pointer-events: none;
+}
+.lexp-nav__item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 44px;
+    min-width: 48px;
+    padding: 0 14px;
+    border-radius: var(--lexp-radius-pill);
+    color: var(--lexp-ink-dim);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.22s var(--lexp-ease), color 0.22s var(--lexp-ease), transform 0.18s var(--lexp-ease);
+}
+.lexp-nav__item svg {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+}
+.lexp-nav__item:active {
+    transform: scale(0.93);
+}
+.lexp-nav__label {
+    display: none;
+    white-space: nowrap;
+}
+.lexp-nav__item.is-active {
+    background: var(--lexp-primary-container);
+    color: var(--lexp-on-container);
+    padding: 0 18px;
+}
+.lexp-nav__item.is-active .lexp-nav__label {
+    display: inline;
+}
+
+/* Expressive Full Card Overlay (replaces ugly TV card body) */
+.lexp-card {
+    background: var(--lexp-bg);
+    color: var(--lexp-ink);
+    padding: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    width: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+.lexp-hero {
+    position: relative;
+    width: 100%;
+    max-width: 460px;
+    margin: 0 auto 16px;
+    border-radius: var(--lexp-radius-xl);
+    overflow: hidden;
+    aspect-ratio: 2 / 3;
+    background: var(--lexp-surface);
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.5);
+}
+.lexp-hero__img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.lexp-hero__scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(15,15,20,0.05) 35%, rgba(15,15,20,0.72) 74%, rgba(15,15,20,0.97) 100%);
+    pointer-events: none;
+}
+.lexp-hero__content {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.lexp-logo {
+    max-width: 82%;
+    max-height: 84px;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    object-position: left bottom;
+    display: block;
+    filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.65));
+}
+.lexp-title {
+    font-size: 26px;
+    line-height: 1.12;
+    font-weight: 800;
+    color: #fff;
+    margin: 0;
+    letter-spacing: -0.02em;
+}
+.lexp-title--sub {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--lexp-ink-dim);
+    margin: -4px 0 0;
+}
+.lexp-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+.lexp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    border-radius: var(--lexp-radius-pill);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+}
+.lexp-chip--rate {
+    background: var(--lexp-primary-container);
+    color: var(--lexp-on-container);
+}
+.lexp-chip--kp {
+    background: #3d2a1b;
+    color: #ffb87a;
+}
+.lexp-chip--imdb {
+    background: #383016;
+    color: #ffe072;
+}
+
+/* Primary & Secondary Action Buttons */
+.lexp-actions {
+    max-width: 460px;
+    margin: 0 auto 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.lexp-btn-primary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 54px;
+    border: none;
+    border-radius: var(--lexp-radius-pill);
+    background: var(--lexp-primary);
+    color: var(--lexp-primary-ink);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.16s var(--lexp-ease), opacity 0.16s ease;
+}
+.lexp-btn-primary:active {
+    transform: scale(0.97);
+    opacity: 0.9;
+}
+.lexp-btn-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+.lexp-btn-sec {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 60px;
+    border: 1px solid var(--lexp-border);
+    border-radius: var(--lexp-radius-lg);
+    background: var(--lexp-surface-hi);
+    color: var(--lexp-ink);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.16s var(--lexp-ease), background-color 0.18s ease;
+}
+.lexp-btn-sec svg {
+    width: 20px;
+    height: 20px;
+}
+.lexp-btn-sec:active {
+    transform: scale(0.95);
+    background: var(--lexp-surface-top);
+}
+.lexp-btn-sec.is-active {
+    background: var(--lexp-primary-container);
+    color: var(--lexp-on-container);
+    border-color: transparent;
+}
+
+/* Description Block */
+.lexp-desc-box {
+    max-width: 460px;
+    margin: 0 auto 16px;
+    padding: 14px 16px;
+    border-radius: var(--lexp-radius-lg);
+    background: var(--lexp-surface);
+    border: 1px solid var(--lexp-border);
+}
+.lexp-desc-text {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #d7d3e2;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.lexp-desc-text.is-expanded {
+    display: block;
+    -webkit-line-clamp: unset;
+}
+.lexp-desc-toggle {
+    margin-top: 8px;
+    background: none;
+    border: none;
+    color: var(--lexp-primary);
+    font-size: 13px;
+    font-weight: 700;
+    padding: 0;
+    cursor: pointer;
+}
+
+/* Bottom Sheet (Favorites & Comments) */
+.lexp-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(0, 0, 0, 0.68);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.22s ease;
+}
+.lexp-sheet-backdrop.is-open {
+    opacity: 1;
+}
+.lexp-sheet {
+    width: 100%;
+    max-width: 520px;
+    max-height: 82vh;
+    background: var(--lexp-surface);
+    color: var(--lexp-ink);
+    border-radius: 28px 28px 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transform: translate3d(0, 100%, 0);
+    transition: transform 0.28s var(--lexp-ease);
+    padding-bottom: env(safe-area-inset-bottom, 12px);
+}
+.lexp-sheet-backdrop.is-open .lexp-sheet {
+    transform: translate3d(0, 0, 0);
+}
+.lexp-sheet__handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.24);
+    margin: 10px auto 6px;
+    flex-shrink: 0;
+}
+.lexp-sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 18px 12px;
+    border-bottom: 1px solid var(--lexp-border);
+    flex-shrink: 0;
+}
+.lexp-sheet__title {
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0;
+}
+.lexp-sheet__close {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: var(--lexp-surface-hi);
+    color: var(--lexp-ink);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+}
+.lexp-sheet__body {
+    padding: 14px 16px 20px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: 1;
+}
+
+/* Custom Favorite Folders */
+.lexp-folder-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border-radius: var(--lexp-radius-lg);
+    background: var(--lexp-surface-hi);
+    border: 1px solid var(--lexp-border);
+    cursor: pointer;
+    transition: transform 0.15s var(--lexp-ease), background-color 0.15s ease;
+}
+.lexp-folder-item:active {
+    transform: scale(0.98);
+}
+.lexp-folder-item.is-selected {
+    background: var(--lexp-primary-container);
+    border-color: transparent;
+}
+.lexp-folder-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.lexp-folder-name {
+    font-size: 15px;
+    font-weight: 700;
+}
+.lexp-folder-count {
+    font-size: 12px;
+    color: var(--lexp-ink-dim);
+}
+.lexp-folder-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+.lexp-input {
+    flex: 1;
+    height: 44px;
+    border-radius: var(--lexp-radius-pill);
+    border: 1px solid var(--lexp-border);
+    background: var(--lexp-bg);
+    color: var(--lexp-ink);
+    padding: 0 16px;
+    font-size: 14px;
+    outline: none;
+}
+.lexp-btn-small {
+    height: 44px;
+    padding: 0 18px;
+    border-radius: var(--lexp-radius-pill);
+    border: none;
+    background: var(--lexp-primary);
+    color: var(--lexp-primary-ink);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.lexp-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+.lexp-grid-card {
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.lexp-grid-card__poster {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    border-radius: 14px;
+    object-fit: cover;
+    background: var(--lexp-surface-hi);
+}
+.lexp-grid-card__title {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* HDRezka Comments & Working Blur Spoiler */
+.lexp-comment {
+    display: flex;
+    gap: 10px;
+    padding: 12px;
+    margin-bottom: 10px;
+    border-radius: var(--lexp-radius-lg);
+    background: var(--lexp-surface-hi);
+    border: 1px solid var(--lexp-border);
+}
+.lexp-comment--reply {
+    margin-left: 20px;
+    background: #1d1d26;
+}
+.lexp-comment__ava {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--lexp-surface-top);
+    flex-shrink: 0;
+}
+.lexp-comment__body {
+    flex: 1;
+    min-width: 0;
+}
+.lexp-comment__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 5px;
+}
+.lexp-comment__user {
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+}
+.lexp-comment__date {
+    font-size: 11px;
+    color: var(--lexp-ink-dim);
+    flex-shrink: 0;
+}
+.lexp-comment__text {
+    font-size: 13.5px;
+    line-height: 1.48;
+    color: #e0dce8;
+    word-break: break-word;
+}
+.lexp-spoiler {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    margin: 2px 0;
+    border-radius: 10px;
+    background: rgba(201, 189, 255, 0.08);
+    border: 1px dashed rgba(201, 189, 255, 0.35);
+    vertical-align: middle;
+}
+.lexp-spoiler__content {
+    filter: blur(6px);
+    opacity: 0.55;
+    user-select: none;
+    transition: filter 0.25s var(--lexp-ease), opacity 0.25s ease;
+}
+.lexp-spoiler.is-revealed .lexp-spoiler__content {
+    filter: blur(0);
+    opacity: 1;
+    user-select: text;
+}
+.lexp-spoiler__btn {
+    padding: 3px 9px;
+    border-radius: 99px;
+    border: none;
+    background: var(--lexp-primary-container);
+    color: var(--lexp-on-container);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.lexp-spoiler.is-revealed .lexp-spoiler__btn {
+    display: none;
+}
+.lexp-state-msg {
+    text-align: center;
+    padding: 28px 14px;
+    color: var(--lexp-ink-dim);
+    font-size: 14px;
+}
+`;
+        var style = document.createElement('style');
+        style.id = 'lexp-styles';
+        style.textContent = css;
+        document.head.appendChild(style);
+    }
+
+    /* ==========================================================================
+       3. BOTTOM SHEET HELPER
+       ========================================================================== */
+    var activeSheet = null;
+
+    function closeSheet() {
+        if (!activeSheet) return;
+        var el = activeSheet;
+        activeSheet = null;
+        el.classList.remove('is-open');
+        setTimeout(function () {
+            if (el.parentNode) el.parentNode.removeChild(el);
+        }, 260);
+    }
+
+    function openSheet(title, renderBody) {
+        closeSheet();
+        var backdrop = document.createElement('div');
+        backdrop.className = 'lexp-sheet-backdrop';
+        backdrop.innerHTML =
+            '<div class="lexp-sheet">' +
+                '<div class="lexp-sheet__handle"></div>' +
+                '<div class="lexp-sheet__head">' +
+                    '<h3 class="lexp-sheet__title">' + escapeHtml(title) + '</h3>' +
+                    '<button type="button" class="lexp-sheet__close" aria-label="Закрыть">&times;</button>' +
+                '</div>' +
+                '<div class="lexp-sheet__body"></div>' +
+            '</div>';
+
+        var body = backdrop.querySelector('.lexp-sheet__body');
+        backdrop.querySelector('.lexp-sheet__close').addEventListener('click', closeSheet);
+        backdrop.addEventListener('click', function (e) {
+            if (e.target === backdrop) closeSheet();
+        });
+
+        renderBody(body, closeSheet);
+        document.body.appendChild(backdrop);
+        activeSheet = backdrop;
+
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+                backdrop.classList.add('is-open');
+            });
+        });
+    }
+
+    /* ==========================================================================
+       4. FLOATING BOTTOM NAVIGATION PILL
+       ========================================================================== */
+    function initBottomNav() {
+        if (document.getElementById('lexp-nav')) return;
+
+        var nav = document.createElement('nav');
+        nav.id = 'lexp-nav';
+        nav.setAttribute('aria-label', 'Навигация');
+
+        var items = [
+            {
+                id: 'home',
+                label: 'Главная',
+                icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10a1 1 0 001 1h12a1 1 0 001-1V10"/></svg>'
+            },
+            {
+                id: 'search',
+                label: 'Поиск',
+                icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.65" y2="16.65"/></svg>'
+            },
+            {
+                id: 'fav',
+                label: 'Избранное',
+                icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>'
+            },
+            {
+                id: 'settings',
+                label: 'Настройки',
+                icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>'
+            }
+        ];
+
+        function setActive(id) {
+            nav.querySelectorAll('.lexp-nav__item').forEach(function (btn) {
+                btn.classList.toggle('is-active', btn.dataset.id === id);
+            });
+        }
+
+        items.forEach(function (it) {
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'lexp-nav__item' + (it.id === 'home' ? ' is-active' : '');
+            btn.dataset.id = it.id;
+            btn.innerHTML = it.icon + '<span class="lexp-nav__label">' + it.label + '</span>';
+            btn.addEventListener('click', function () {
+                setActive(it.id);
+                if (it.id === 'home') {
+                    closeSheet();
+                    try {
+                        Lampa.Activity.push({
+                            url: '',
+                            title: 'Главная',
+                            component: 'main',
+                            source: Lampa.Storage.field('source') || 'tmdb',
+                            page: 1
+                        });
+                    } catch (e) {}
+                } else if (it.id === 'search') {
+                    closeSheet();
+                    try {
+                        if (Lampa.Search && typeof Lampa.Search.open === 'function') {
+                            Lampa.Search.open();
+                        } else {
+                            Lampa.Controller.toggle('search');
+                        }
+                    } catch (e) {}
+                } else if (it.id === 'fav') {
+                    openFavoritesManager();
+                } else if (it.id === 'settings') {
+                    closeSheet();
+                    try {
+                        Lampa.Controller.toggle('settings');
+                    } catch (e) {}
+                }
+            });
+            nav.appendChild(btn);
+        });
+
+        document.body.appendChild(nav);
+    }
+
+    /* ==========================================================================
+       5. CUSTOM FAVORITES (FOLDERS & PICKER SHEET)
+       ========================================================================== */
+    function openFavoritesManager() {
+        openSheet('Мои папки', function (body) {
+            function renderList() {
+                var folders = getFolders();
+                body.innerHTML = '';
+
+                folders.forEach(function (folder, idx) {
+                    var row = document.createElement('div');
+                    row.className = 'lexp-folder-item';
+                    row.innerHTML =
+                        '<div class="lexp-folder-meta">' +
+                            '<div class="lexp-folder-name">' + escapeHtml(folder.name) + '</div>' +
+                            '<div class="lexp-folder-count">' + folder.items.length + ' шт.</div>' +
+                        '</div>' +
+                        '<button type="button" class="lexp-sheet__close" data-del="' + idx + '" aria-label="Удалить">&times;</button>';
+
+                    row.addEventListener('click', function (e) {
+                        if (e.target && e.target.dataset && e.target.dataset.del !== undefined) {
+                            e.stopPropagation();
+                            var list = getFolders();
+                            list.splice(idx, 1);
+                            saveFolders(list);
+                            renderList();
+                            return;
+                        }
+                        openFolderContents(folder);
+                    });
+
+                    body.appendChild(row);
+                });
+
+                var addRow = document.createElement('div');
+                addRow.className = 'lexp-folder-actions';
+                addRow.innerHTML =
+                    '<input type="text" class="lexp-input" placeholder="Новая папка..." />' +
+                    '<button type="button" class="lexp-btn-small">Создать</button>';
+
+                var input = addRow.querySelector('input');
+                addRow.querySelector('button').addEventListener('click', function () {
+                    var name = input.value.trim();
+                    if (!name) return;
+                    var list = getFolders();
+                    list.push({ id: 'f_' + Date.now(), name: name, items: [] });
+                    saveFolders(list);
+                    renderList();
+                });
+
+                body.appendChild(addRow);
+            }
+            renderList();
+        });
+    }
+
+    function openFolderContents(folder) {
+        openSheet(folder.name, function (body) {
+            if (!folder.items || !folder.items.length) {
+                body.innerHTML = '<div class="lexp-state-msg">В этой папке пока пусто</div>';
+                return;
+            }
+            var grid = document.createElement('div');
+            grid.className = 'lexp-grid';
+
+            folder.items.forEach(function (card) {
+                var item = document.createElement('div');
+                item.className = 'lexp-grid-card';
+                item.innerHTML =
+                    '<img class="lexp-grid-card__poster" loading="lazy" decoding="async" src="' + escapeHtml(tmdbPoster(card.poster_path, 'w342')) + '" alt="" />' +
+                    '<div class="lexp-grid-card__title">' + escapeHtml(card.title) + '</div>';
+                item.addEventListener('click', function () {
+                    closeSheet();
+                    try {
+                        Lampa.Activity.push({
+                            url: '',
+                            component: 'full',
+                            id: card.id,
+                            method: card.media_type === 'tv' ? 'tv' : 'movie',
+                            card: card,
+                            source: 'tmdb'
+                        });
+                    } catch (e) {}
+                });
+                grid.appendChild(item);
+            });
+
+            body.appendChild(grid);
+        });
+    }
+
+    function openFolderPicker(movie) {
+        var card = normalizeCard(movie);
+        openSheet('Добавить в папку', function (body) {
+            function render() {
+                var folders = getFolders();
+                body.innerHTML = '';
+
+                folders.forEach(function (folder) {
+                    var exists = folder.items.some(function (x) { return String(x.id) === String(card.id); });
+                    var row = document.createElement('div');
+                    row.className = 'lexp-folder-item' + (exists ? ' is-selected' : '');
+                    row.innerHTML =
+                        '<div class="lexp-folder-meta">' +
+                            '<div class="lexp-folder-name">' + escapeHtml(folder.name) + '</div>' +
+                            '<div class="lexp-folder-count">' + folder.items.length + ' шт.</div>' +
+                        '</div>' +
+                        '<div>' + (exists ? '&#10003;' : '+') + '</div>';
+
+                    row.addEventListener('click', function () {
+                        var list = getFolders();
+                        var target = list.find(function (f) { return f.id === folder.id; });
+                        if (!target) return;
+                        var pos = target.items.findIndex(function (x) { return String(x.id) === String(card.id); });
+                        if (pos >= 0) target.items.splice(pos, 1);
+                        else target.items.unshift(card);
+                        saveFolders(list);
+                        render();
+                    });
+
+                    body.appendChild(row);
+                });
+            }
+            render();
+        });
+    }
+
+    /* ==========================================================================
+       6. TMDB LOGOS LOADER (ru -> en fallback, cached)
+       ========================================================================== */
+    function fetchLogo(movie, onDone) {
+        var mediaType = movie.name ? 'tv' : 'movie';
+        var lang = getStorage('language', 'ru') || 'ru';
+        var key = mediaType + '_' + movie.id + '_' + lang;
+        if (logoCache[key] !== undefined) {
+            onDone(logoCache[key]);
+            return;
+        }
+
+        function request(targetLang, cb) {
+            var url = Lampa.TMDB.api(mediaType + '/' + movie.id + '/images?api_key=' + Lampa.TMDB.key() + '&language=' + targetLang);
+            fetch(url)
+                .then(function (r) { return r.json(); })
+                .then(function (data) {
+                    var path = data && data.logos && data.logos[0] ? data.logos[0].file_path : null;
+                    cb(path);
+                })
+                .catch(function () { cb(null); });
+        }
+
+        request(lang, function (path) {
+            if (path) {
+                logoCache[key] = tmdbPoster(path, 'w500');
+                onDone(logoCache[key]);
+            } else if (lang !== 'en') {
+                request('en', function (enPath) {
+                    logoCache[key] = enPath ? tmdbPoster(enPath, 'w500') : null;
+                    onDone(logoCache[key]);
+                });
+            } else {
+                logoCache[key] = null;
+                onDone(null);
+            }
+        });
+    }
+
+    /* ==========================================================================
+       7. HDREZKA COMMENTS + WORKING ANIMATED BLUR SPOILERS
+       ========================================================================== */
+    function sanitizeAndWrapSpoilers(rawHtml) {
+        var box = document.createElement('div');
+        box.innerHTML = rawHtml || '';
+
+        // Remove noisy junk icons
+        box.querySelectorAll('.actions, .share-link, script, style').forEach(function (n) { n.remove(); });
+
+        // Fix Rezka spoiler pattern: .title_spoiler followed by hidden sibling #text-spoiler-...
+        box.querySelectorAll('.title_spoiler').forEach(function (trigger) {
+            var target = trigger.nextElementSibling;
+            var spoilerHtml = '';
+            if (target) {
+                spoilerHtml = target.innerHTML || target.textContent || '';
+                target.remove();
+            }
+            var wrap = document.createElement('span');
+            wrap.className = 'lexp-spoiler';
+            wrap.innerHTML =
+                '<span class="lexp-spoiler__content">' + spoilerHtml + '</span>' +
+                '<button type="button" class="lexp-spoiler__btn">Спойлер</button>';
+            trigger.replaceWith(wrap);
+        });
+
+        // Also handle any remaining hidden spoiler divs/spans
+        box.querySelectorAll('.text_spoiler, [id^="text-spoiler"], .b-spoiler').forEach(function (el) {
+            if (el.closest('.lexp-spoiler')) return;
+            var wrap = document.createElement('span');
+            wrap.className = 'lexp-spoiler';
+            wrap.innerHTML =
+                '<span class="lexp-spoiler__content">' + el.innerHTML + '</span>' +
+                '<button type="button" class="lexp-spoiler__btn">Спойлер</button>';
+            el.replaceWith(wrap);
+        });
+
+        return box.innerHTML;
+    }
+
+    function openRezkaComments(movie, method) {
+        var cacheKey = (method || 'movie') + '_' + movie.id;
+
+        openSheet('Комментарии HDRezka', function (body) {
+            function bindSpoilers(container) {
+                container.querySelectorAll('.lexp-spoiler').forEach(function (sp) {
+                    sp.addEventListener('click', function () {
+                        sp.classList.add('is-revealed');
+                    });
+                });
+            }
+
+            function renderComments(items) {
+                body.innerHTML = '';
+                if (!items.length) {
+                    body.innerHTML = '<div class="lexp-state-msg">Комментариев пока нет</div>';
+                    return;
+                }
+                var frag = document.createDocumentFragment();
+                items.forEach(function (c) {
+                    var el = document.createElement('div');
+                    el.className = 'lexp-comment' + (c.indent > 0 ? ' lexp-comment--reply' : '');
+                    el.innerHTML =
+                        (c.avatar ? '<img class="lexp-comment__ava" loading="lazy" decoding="async" src="' + escapeHtml(c.avatar) + '" alt="" />' : '<div class="lexp-comment__ava"></div>') +
+                        '<div class="lexp-comment__body">' +
+                            '<div class="lexp-comment__head">' +
+                                '<span class="lexp-comment__user">' + escapeHtml(c.user) + '</span>' +
+                                '<span class="lexp-comment__date">' + escapeHtml(c.date) + '</span>' +
+                            '</div>' +
+                            '<div class="lexp-comment__text">' + sanitizeAndWrapSpoilers(c.html) + '</div>' +
+                        '</div>';
+                    frag.appendChild(el);
+                });
+                body.appendChild(frag);
+                bindSpoilers(body);
+            }
+
+            if (commentsCache[cacheKey]) {
+                renderComments(commentsCache[cacheKey]);
+                return;
+            }
+
+            body.innerHTML = '<div class="lexp-state-msg">Загружаю комменты...</div>';
+
+            var cfg = getRezkaSettings();
+            var year = (movie.release_date || movie.first_air_date || '').slice(0, 4);
+            var query = (movie.original_title || movie.original_name || movie.title || movie.name || '').trim();
+            if (!query) {
+                body.innerHTML = '<div class="lexp-state-msg">Не удалось определить название для поиска</div>';
+                return;
+            }
+
+            var searchPath = cfg.host + '/search/?do=search&subaction=search&q=' + encodeURIComponent(query + (year ? ' ' + year : ''));
+            var searchUrl = cfg.proxy + (cfg.cookie ? 'param/Cookie=' + encodeURIComponent(cfg.cookie) + '/' : '') + searchPath;
+
+            fetch(searchUrl)
+                .then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.text();
+                })
+                .then(function (html) {
+                    if (html.indexOf('Проверяем, что вы не бот') !== -1 || html.indexOf('Anubis') !== -1) {
+                        throw new Error('Нужна свежая Cookie в настройках (Expressive Mobile)');
+                    }
+                    var dom = new DOMParser().parseFromString(html, 'text/html');
+                    var item = dom.querySelector('.b-content__inline_item');
+                    if (!item) throw new Error('Тайтл не найден на HDRezka');
+
+                    var newsId = item.dataset.id;
+                    var link = item.querySelector('.b-content__inline_item-link');
+                    var pageUrl = link ? link.getAttribute('href') : '';
+                    var ajaxPath = cfg.host + '/ajax/get_comments/?t=' + Date.now() + '&news_id=' + encodeURIComponent(newsId) + '&cstart=1&type=0&comment_id=0&skin=hdrezka';
+                    var commentsUrl = cfg.proxy +
+                        (cfg.cookie ? 'param/Cookie=' + encodeURIComponent(cfg.cookie) + '/' : '') +
+                        (pageUrl ? 'param/Referer=' + encodeURIComponent(pageUrl) + '/' : '') +
+                        ajaxPath;
+
+                    return fetch(commentsUrl).then(function (r) {
+                        if (!r.ok) throw new Error('HTTP ' + r.status);
+                        return r.text();
+                    });
+                })
+                .then(function (text) {
+                    if (text.indexOf('Проверяем, что вы не бот') !== -1 || text.indexOf('Anubis') !== -1) {
+                        throw new Error('Нужна свежая Cookie в настройках');
+                    }
+                    var json = JSON.parse(text);
+                    if (!json || !json.comments) throw new Error('Пустой ответ сервера');
+
+                    var dom = new DOMParser().parseFromString(json.comments, 'text/html');
+                    var flat = [];
+                    dom.querySelectorAll('li.comments-tree-item, .comments-tree-list > li').forEach(function (li) {
+                        var user = li.querySelector('.name, .b-comment__user');
+                        var date = li.querySelector('.date, .b-comment__time');
+                        var ava = li.querySelector('.ava img');
+                        var msg = li.querySelector('.message .text, .text');
+                        if (!msg) return;
+                        flat.push({
+                            user: user ? user.innerText.trim() : 'Аноним',
+                            date: date ? date.innerText.trim() : '',
+                            avatar: ava ? (ava.dataset.src || ava.src || '') : '',
+                            html: msg.innerHTML || '',
+                            indent: parseInt(li.dataset.indent || '0', 10) || 0
+                        });
+                    });
+
+                    commentsCache[cacheKey] = flat;
+                    renderComments(flat);
+                })
+                .catch(function (err) {
+                    body.innerHTML = '<div class="lexp-state-msg">Ошибка: ' + escapeHtml(err.message) + '</div>';
+                });
+        });
+    }
+
+    /* ==========================================================================
+       8. REDESIGNED FULL MOVIE / SERIES CARD
+       ========================================================================== */
+    function launchOnlineMod(root, movie) {
+        var existingBtn = root.find('.view--online_mod');
+        if (existingBtn.length) {
+            existingBtn.trigger('hover:enter');
+            existingBtn.trigger('click');
+            return;
+        }
+        try {
+            Lampa.Activity.push({
+                url: '',
+                title: 'Онлайн',
+                component: 'online_mod',
+                search: movie.title || movie.name,
+                search_one: movie.title || movie.name,
+                search_two: movie.original_title || movie.original_name || '',
+                movie: movie,
+                page: 1
+            });
+        } catch (e) {
+            Lampa.Noty.show('Плагин Online Mod не найден');
+        }
+    }
+
+    function enhanceFullCard(e) {
+        if (!getStorage(PREFIX + 'enabled', true)) return;
+        var root = e.object.activity.render();
+        var movie = e.data.movie;
+        if (!movie || root.find('.lexp-card').length) return;
+
+        var startEl = root.find('.full-start-new, .full-start').eq(0);
+        if (!startEl.length) return;
+
+        var title = movie.title || movie.name || 'Без названия';
+        var year = (movie.release_date || movie.first_air_date || '').slice(0, 4);
+        var rating = movie.vote_average ? Number(movie.vote_average).toFixed(1) : '';
+        var posterUrl = tmdbPoster(movie.poster_path, 'w780');
+        var desc = (movie.overview || '').trim();
+        var runtime = movie.runtime ? movie.runtime + ' мин' : (movie.number_of_seasons ? movie.number_of_seasons + ' сез.' : '');
+        var genres = Array.isArray(movie.genres)
+            ? movie.genres.slice(0, 3).map(function (g) { return g.name; }).join(', ')
+            : '';
+
+        var card = document.createElement('div');
+        card.className = 'lexp-card';
+        card.innerHTML =
+            '<div class="lexp-hero">' +
+                (posterUrl ? '<img class="lexp-hero__img" src="' + escapeHtml(posterUrl) + '" decoding="async" alt="" />' : '') +
+                '<div class="lexp-hero__scrim"></div>' +
+                '<div class="lexp-hero__content">' +
+                    '<div class="lexp-title-slot"><h1 class="lexp-title">' + escapeHtml(title) + '</h1></div>' +
+                    '<div class="lexp-meta-row">' +
+                        (rating ? '<span class="lexp-chip lexp-chip--rate">TMDB ' + escapeHtml(rating) + '</span>' : '') +
+                        (year ? '<span class="lexp-chip">' + escapeHtml(year) + '</span>' : '') +
+                        (runtime ? '<span class="lexp-chip">' + escapeHtml(runtime) + '</span>' : '') +
+                        (genres ? '<span class="lexp-chip">' + escapeHtml(genres) + '</span>' : '') +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="lexp-actions">' +
+                '<button type="button" class="lexp-btn-primary" data-act="play">' +
+                    '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>' +
+                    '<span>Смотреть онлайн</span>' +
+                '</button>' +
+                '<div class="lexp-btn-row">' +
+                    '<button type="button" class="lexp-btn-sec" data-act="folder">' +
+                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/></svg>' +
+                        '<span>В папку</span>' +
+                    '</button>' +
+                    '<button type="button" class="lexp-btn-sec" data-act="comments">' +
+                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>' +
+                        '<span>Комменты</span>' +
+                    '</button>' +
+                    '<button type="button" class="lexp-btn-sec" data-act="trailer">' +
+                        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>' +
+                        '<span>Трейлер</span>' +
+                    '</button>' +
+                '</div>' +
+            '</div>' +
+            (desc
+                ? '<div class="lexp-desc-box">' +
+                    '<p class="lexp-desc-text">' + escapeHtml(desc) + '</p>' +
+                    (desc.length > 140 ? '<button type="button" class="lexp-desc-toggle">Читать полностью</button>' : '') +
+                  '</div>'
+                : '');
+
+        // Hide original TV card header, keep its hidden buttons for Online Mod / Trailer compatibility
+        startEl.find('.full-start-new__body, .full-start__body').hide();
+        startEl.prepend(card);
+
+        // Actions
+        card.querySelector('[data-act="play"]').addEventListener('click', function () {
+            launchOnlineMod(root, movie);
+        });
+        card.querySelector('[data-act="folder"]').addEventListener('click', function () {
+            openFolderPicker(movie);
+        });
+        card.querySelector('[data-act="comments"]').addEventListener('click', function () {
+            openRezkaComments(movie, e.object.method);
+        });
+        card.querySelector('[data-act="trailer"]').addEventListener('click', function () {
+            var trBtn = root.find('.view--trailer');
+            if (trBtn.length) {
+                trBtn.trigger('hover:enter');
+                trBtn.trigger('click');
+            } else {
+                Lampa.Noty.show('Трейлер не найден');
+            }
+        });
+
+        var toggleBtn = card.querySelector('.lexp-desc-toggle');
+        if (toggleBtn) {
+            toggleBtn.addEventListener('click', function () {
+                var p = card.querySelector('.lexp-desc-text');
+                var expanded = p.classList.toggle('is-expanded');
+                toggleBtn.textContent = expanded ? 'Свернуть' : 'Читать полностью';
+            });
+        }
+
+        // Load TMDB Logo
+        var logoMode = getStorage(PREFIX + 'logo_mode', 'logo_only');
+        fetchLogo(movie, function (logoUrl) {
+            if (!logoUrl) return;
+            var slot = card.querySelector('.lexp-title-slot');
+            if (!slot) return;
+            slot.innerHTML =
+                '<img class="lexp-logo" src="' + escapeHtml(logoUrl) + '" decoding="async" alt="' + escapeHtml(title) + '" />' +
+                (logoMode === 'logo_and_text' ? '<div class="lexp-title--sub">' + escapeHtml(title) + '</div>' : '');
+        });
+    }
+
+    /* ==========================================================================
+       9. BOOTSTRAP
+       ========================================================================== */
+    function start() {
+        registerSettings();
+        injectStyles();
+
+        if (getStorage(PREFIX + 'enabled', true)) {
+            document.body.classList.add('lexp-enabled');
+        }
+
+        initBottomNav();
+
+        Lampa.Listener.follow('full', function (e) {
+            if (e.type === 'complite') {
+                enhanceFullCard(e);
+            }
+        });
+    }
+
+    if (window.appready) {
+        start();
+    } else {
+        Lampa.Listener.follow('app', function (e) {
+            if (e.type === 'ready') start();
+        });
+    }
+})();
