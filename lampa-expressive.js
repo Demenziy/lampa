@@ -203,13 +203,46 @@
     --lexp-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Global dark background to eliminate legacy beige/brown Lampa backdrop */
+html,
+body.lexp-enabled,
+body.lexp-enabled .app,
+body.lexp-enabled .wrap,
+body.lexp-enabled .wrap__content,
+body.lexp-enabled .activity,
+body.lexp-enabled .activity__body,
+body.lexp-enabled .scroll,
+body.lexp-enabled .scroll__content,
+body.lexp-enabled .scroll__body {
+    background: var(--lexp-bg) !important;
+    background-image: none !important;
+    background-color: var(--lexp-bg) !important;
+}
+body.lexp-enabled .background,
+body.lexp-enabled .background__one,
+body.lexp-enabled .background__two,
+body.lexp-enabled .background__mask {
+    display: none !important;
+    opacity: 0 !important;
+    background: var(--lexp-bg) !important;
+}
+
 /* Hide TV/desktop chrome & legacy mobile navigation bar */
 body.lexp-enabled .navigation-bar,
 body.lexp-enabled .full-start__background,
 body.lexp-enabled .view--torrent,
 body.lexp-enabled .full-start__button.view--torrent,
-body.lexp-enabled .full-descr {
+body.lexp-enabled .full-descr,
+body.lexp-enabled .full-persons {
     display: none !important;
+}
+body.lexp-enabled .full-start-new,
+body.lexp-enabled .full-start {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    background: var(--lexp-bg) !important;
 }
 body.lexp-enabled .head__actions .open--search,
 body.lexp-enabled .head__actions .open--settings {
@@ -314,20 +347,22 @@ body.lexp-enabled .activity__body .scroll__body {
     display: inline;
 }
 
-/* Expressive Full Card Overlay (replaces ugly TV card body) */
+/* Expressive Full Card Overlay (edge-to-edge mobile layout) */
 .lexp-card {
     background: var(--lexp-bg);
     color: var(--lexp-ink);
-    padding: 12px 16px calc(92px + env(safe-area-inset-bottom, 0px));
+    padding: 8px 16px 24px;
     box-sizing: border-box;
     width: 100%;
+    max-width: none;
+    margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 .lexp-hero {
     position: relative;
     width: 100%;
-    max-width: 460px;
-    margin: 0 auto 16px;
+    max-width: none;
+    margin: 0 0 16px;
     border-radius: var(--lexp-radius-xl);
     overflow: hidden;
     aspect-ratio: 2 / 3;
@@ -992,20 +1027,157 @@ body.lexp-enabled .settings-input__content {
     background: var(--lexp-bg) !important;
 }
 
-/* Light styling for remaining Lampa rows (Recommendations / Similar) */
+/* Light styling for remaining Lampa rows (Main, Recommendations, Similar, Episodes) */
+body.lexp-enabled .items-line {
+    padding-top: 8px !important;
+    padding-bottom: 12px !important;
+}
+body.lexp-enabled .items-line__head {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+    margin-bottom: 10px !important;
+}
 body.lexp-enabled .items-line__title {
-    font-size: 17px !important;
+    font-size: 18px !important;
     font-weight: 700 !important;
     color: var(--lexp-ink) !important;
+    letter-spacing: -0.01em !important;
+}
+body.lexp-enabled .items-line__more {
+    background: var(--lexp-surface-hi) !important;
+    border: 1px solid var(--lexp-border) !important;
+    border-radius: var(--lexp-radius-pill) !important;
+    color: var(--lexp-ink-dim) !important;
+    padding: 5px 12px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
 }
 body.lexp-enabled .card__img {
-    border-radius: 16px !important;
+    border-radius: 18px !important;
+}
+body.lexp-enabled .card__view {
+    border-radius: 18px !important;
+    overflow: hidden !important;
+    background: var(--lexp-surface) !important;
 }
 body.lexp-enabled .card__vote {
     border-radius: 99px !important;
-    padding: 3px 7px !important;
+    padding: 3px 8px !important;
     font-weight: 700 !important;
-    background: rgba(15, 15, 20, 0.78) !important;
+    background: rgba(15, 15, 20, 0.85) !important;
+    border: 1px solid var(--lexp-border) !important;
+    color: var(--lexp-ink) !important;
+}
+body.lexp-enabled .card__type,
+body.lexp-enabled .card__quality {
+    border-radius: 8px !important;
+    font-weight: 700 !important;
+    font-size: 10px !important;
+}
+body.lexp-enabled .card__title {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    color: var(--lexp-ink) !important;
+}
+body.lexp-enabled .card__age {
+    color: var(--lexp-ink-dim) !important;
+}
+
+/* Online Mod / Balancer & Extensions (M3 Expressive dark surface) */
+body.lexp-enabled .online-prestige,
+body.lexp-enabled .online-prestige__body,
+body.lexp-enabled .online-prestige-folder,
+body.lexp-enabled .online-prestige-watched {
+    background: var(--lexp-surface) !important;
+    border: 1px solid var(--lexp-border) !important;
+    border-radius: 18px !important;
+    color: var(--lexp-ink) !important;
+}
+body.lexp-enabled .online-prestige.focus,
+body.lexp-enabled .online-prestige-folder.focus {
+    background: var(--lexp-primary-container) !important;
+    border-color: transparent !important;
+}
+body.lexp-enabled .online-prestige__title {
+    color: var(--lexp-ink) !important;
+    font-weight: 600 !important;
+}
+body.lexp-enabled .online-prestige__info {
+    color: var(--lexp-ink-dim) !important;
+}
+body.lexp-enabled .explorer-card,
+body.lexp-enabled .selector,
+body.lexp-enabled .simple-button {
+    background: var(--lexp-surface) !important;
+    border: 1px solid var(--lexp-border) !important;
+    border-radius: 16px !important;
+    color: var(--lexp-ink) !important;
+}
+body.lexp-enabled .simple-button.focus,
+body.lexp-enabled .selector.focus {
+    background: var(--lexp-primary-container) !important;
+    border-color: transparent !important;
+}
+body.lexp-enabled .extensions__block-add,
+body.lexp-enabled .extensions__item {
+    background: var(--lexp-surface) !important;
+    border: 1px solid var(--lexp-border) !important;
+    border-radius: 20px !important;
+    color: var(--lexp-ink) !important;
+}
+body.lexp-enabled .extensions__item-name {
+    color: var(--lexp-ink) !important;
+    font-weight: 700 !important;
+}
+body.lexp-enabled .extensions__item-descr,
+body.lexp-enabled .extensions__item-author {
+    color: var(--lexp-ink-dim) !important;
+}
+body.lexp-enabled .extensions__item-proto {
+    border-radius: 99px !important;
+}
+body.lexp-enabled .full-episode {
+    background: var(--lexp-surface) !important;
+    border: 1px solid var(--lexp-border) !important;
+    border-radius: 18px !important;
+    overflow: hidden !important;
+}
+body.lexp-enabled .full-episode__name {
+    color: var(--lexp-ink) !important;
+    font-weight: 600 !important;
+}
+body.lexp-enabled .full-episode__date {
+    color: var(--lexp-ink-dim) !important;
+}
+body.lexp-enabled .head__title {
+    color: var(--lexp-ink) !important;
+    font-weight: 700 !important;
+}
+body.lexp-enabled .modal__content {
+    background: var(--lexp-bg) !important;
+    border-radius: 24px !important;
+    border: 1px solid var(--lexp-border) !important;
+}
+body.lexp-enabled .selectbox__content {
+    background: var(--lexp-bg) !important;
+    border-radius: 24px 24px 0 0 !important;
+    border-top: 1px solid var(--lexp-border) !important;
+}
+body.lexp-enabled .selectbox-item {
+    background: var(--lexp-surface) !important;
+    border-radius: 14px !important;
+    margin: 4px 10px !important;
+    color: var(--lexp-ink) !important;
+}
+body.lexp-enabled .selectbox-item.focus {
+    background: var(--lexp-primary-container) !important;
+}
+body.lexp-enabled .full-review-add,
+body.lexp-enabled .full-review {
+    background: var(--lexp-surface) !important;
+    border: 1px solid var(--lexp-border) !important;
+    border-radius: 18px !important;
+    color: var(--lexp-ink) !important;
 }
 `;
         var style = document.createElement('style');
@@ -1161,6 +1333,62 @@ body.lexp-enabled .card__vote {
         dock.appendChild(backBtn);
         dock.appendChild(nav);
         document.body.appendChild(dock);
+
+        // Auto-hide dock on swipe/scroll down, show on swipe/scroll up
+        var touchStartY = null;
+        var dockHidden = false;
+        var inExtensions = false;
+
+        function setDockHidden(hidden) {
+            if (inExtensions) hidden = true;
+            if (dockHidden === hidden) return;
+            dockHidden = hidden;
+            dock.classList.toggle('lexp-nav--hidden', hidden);
+        }
+
+        document.addEventListener('touchstart', function (e) {
+            if (e.touches && e.touches.length === 1) {
+                touchStartY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        document.addEventListener('touchmove', function (e) {
+            if (touchStartY === null || !e.touches || !e.touches.length) return;
+            if (activeSheet || inExtensions) return;
+            var dy = e.touches[0].clientY - touchStartY;
+            if (dy < -42) {
+                setDockHidden(true);
+                touchStartY = e.touches[0].clientY;
+            } else if (dy > 32) {
+                setDockHidden(false);
+                touchStartY = e.touches[0].clientY;
+            }
+        }, { passive: true });
+
+        document.addEventListener('touchend', function () {
+            touchStartY = null;
+        }, { passive: true });
+
+        // Hide bottom dock while inside Extensions/Plugins screen
+        function syncDockForScreen() {
+            var extOpen = !!document.querySelector('.extensions');
+            if (extOpen !== inExtensions) {
+                inExtensions = extOpen;
+                setDockHidden(inExtensions);
+            }
+        }
+        try {
+            if (Lampa.Listener && typeof Lampa.Listener.follow === 'function') {
+                Lampa.Listener.follow('activity', function () {
+                    setTimeout(syncDockForScreen, 120);
+                });
+            }
+            if (Lampa.Controller && Lampa.Controller.listener && typeof Lampa.Controller.listener.follow === 'function') {
+                Lampa.Controller.listener.follow('toggle', function () {
+                    setTimeout(syncDockForScreen, 120);
+                });
+            }
+        } catch (err) {}
     }
 
     /* ==========================================================================
