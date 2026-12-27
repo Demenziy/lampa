@@ -203,21 +203,24 @@
     --lexp-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Hide TV/desktop chrome clutter when active on mobile */
+/* Hide TV/desktop chrome & legacy mobile navigation bar */
+body.lexp-enabled .navigation-bar,
+body.lexp-enabled .full-start__background,
+body.lexp-enabled .view--torrent,
+body.lexp-enabled .full-start__button.view--torrent,
+body.lexp-enabled .full-descr {
+    display: none !important;
+}
 body.lexp-enabled .head__actions .open--search,
 body.lexp-enabled .head__actions .open--settings {
     opacity: 0.9;
 }
-body.lexp-enabled .full-start__background {
-    display: none !important;
-}
-body.lexp-enabled .view--torrent,
-body.lexp-enabled .full-start__button.view--torrent {
-    display: none !important;
+body.lexp-enabled .activity__body .scroll__body {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
 }
 
-/* Floating Bottom Navigation Pill */
-#lexp-nav {
+/* Floating Bottom Dock: separate Back island + Navigation Pill */
+#lexp-dock {
     position: fixed;
     left: 50%;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px));
@@ -225,20 +228,51 @@ body.lexp-enabled .full-start__button.view--torrent {
     z-index: 90;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    max-width: calc(100vw - 20px);
+    will-change: transform;
+    transition: transform 0.28s var(--lexp-ease), opacity 0.22s ease;
+}
+#lexp-dock.lexp-nav--hidden {
+    transform: translate3d(-50%, 140%, 0);
+    opacity: 0;
+    pointer-events: none;
+}
+#lexp-back {
+    width: 56px;
+    height: 58px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #1c1b24;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+    color: var(--lexp-ink);
+    cursor: pointer;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.18s var(--lexp-ease), background-color 0.2s ease;
+}
+#lexp-back:active {
+    transform: scale(0.92);
+    background: var(--lexp-surface-hi);
+}
+#lexp-back svg {
+    width: 22px;
+    height: 22px;
+    display: block;
+}
+#lexp-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
     padding: 7px;
     border-radius: var(--lexp-radius-pill);
     background: #1c1b24;
     border: 1px solid rgba(255, 255, 255, 0.1);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
-    will-change: transform;
-    transition: transform 0.28s var(--lexp-ease), opacity 0.22s ease;
-    max-width: calc(100vw - 24px);
-}
-#lexp-nav.lexp-nav--hidden {
-    transform: translate3d(-50%, 140%, 0);
-    opacity: 0;
-    pointer-events: none;
 }
 .lexp-nav__item {
     display: inline-flex;
@@ -385,21 +419,38 @@ body.lexp-enabled .full-start__button.view--torrent {
     gap: 10px;
 }
 .lexp-btn-primary {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 10px !important;
     width: 100%;
     height: 54px;
+    padding: 0 24px !important;
     border: none;
     border-radius: var(--lexp-radius-pill);
     background: var(--lexp-primary);
     color: var(--lexp-primary-ink);
     font-size: 16px;
     font-weight: 700;
+    line-height: 1 !important;
+    white-space: nowrap !important;
     cursor: pointer;
+    box-sizing: border-box;
     -webkit-tap-highlight-color: transparent;
     transition: transform 0.16s var(--lexp-ease), opacity 0.16s ease;
+}
+.lexp-btn-primary svg {
+    width: 20px !important;
+    height: 20px !important;
+    flex: 0 0 20px !important;
+    display: block !important;
+    margin: 0 !important;
+}
+.lexp-btn-primary span {
+    display: inline-block !important;
+    line-height: 1 !important;
+    margin: 0 !important;
 }
 .lexp-btn-primary:active {
     transform: scale(0.97);
@@ -726,6 +777,236 @@ body.lexp-enabled .full-start__button.view--torrent {
     color: var(--lexp-ink-dim);
     font-size: 14px;
 }
+
+/* Expressive Sections: Details, Genres, Studios, Cast & Crew */
+.lexp-section {
+    max-width: 460px;
+    margin: 0 auto 14px;
+    padding: 14px 16px;
+    border-radius: var(--lexp-radius-lg);
+    background: var(--lexp-surface);
+    border: 1px solid var(--lexp-border);
+    box-sizing: border-box;
+}
+.lexp-section__title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--lexp-ink);
+    margin: 0 0 10px;
+    letter-spacing: 0.01em;
+}
+.lexp-info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+}
+.lexp-info-cell {
+    background: var(--lexp-surface-hi);
+    border-radius: 14px;
+    padding: 10px 12px;
+}
+.lexp-info-cell__label {
+    font-size: 11px;
+    color: var(--lexp-ink-dim);
+    margin-bottom: 3px;
+}
+.lexp-info-cell__value {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--lexp-ink);
+    line-height: 1.3;
+}
+.lexp-chips-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.lexp-tag-btn {
+    padding: 7px 12px;
+    border-radius: var(--lexp-radius-pill);
+    border: 1px solid var(--lexp-border);
+    background: var(--lexp-surface-hi);
+    color: var(--lexp-ink);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.14s var(--lexp-ease), background-color 0.16s ease;
+}
+.lexp-tag-btn:active {
+    transform: scale(0.95);
+    background: var(--lexp-primary-container);
+}
+.lexp-persons-row {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.lexp-persons-row::-webkit-scrollbar {
+    display: none;
+}
+.lexp-person-card {
+    flex: 0 0 92px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    background: var(--lexp-surface-hi);
+    border: 1px solid var(--lexp-border);
+    border-radius: 16px;
+    padding: 8px 6px 10px;
+    cursor: pointer;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s var(--lexp-ease);
+}
+.lexp-person-card:active {
+    transform: scale(0.95);
+}
+.lexp-person-card__photo {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--lexp-surface-top);
+    margin-bottom: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--lexp-ink-dim);
+    font-size: 18px;
+    font-weight: 700;
+}
+.lexp-person-card__name {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--lexp-ink);
+    line-height: 1.25;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.lexp-person-card__role {
+    font-size: 10.5px;
+    color: var(--lexp-ink-dim);
+    margin-top: 2px;
+    line-height: 1.2;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* Material 3 Expressive Settings (grouped containers) */
+body.lexp-enabled .settings__layer {
+    background: rgba(0, 0, 0, 0.72) !important;
+    backdrop-filter: none !important;
+}
+body.lexp-enabled .settings__content {
+    background: var(--lexp-bg) !important;
+    border-radius: 28px 28px 0 0 !important;
+    border-top: 1px solid var(--lexp-border) !important;
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+}
+body.lexp-enabled .settings__head {
+    padding: 18px 20px 10px !important;
+}
+body.lexp-enabled .settings__title {
+    font-size: 22px !important;
+    font-weight: 700 !important;
+    color: var(--lexp-ink) !important;
+}
+body.lexp-enabled .settings__body .scroll__body {
+    padding: 6px 14px 18px !important;
+}
+body.lexp-enabled .settings-folder,
+body.lexp-enabled .settings-param {
+    background: var(--lexp-surface) !important;
+    border: 1px solid var(--lexp-border) !important;
+    border-radius: 18px !important;
+    margin-bottom: 8px !important;
+    padding: 14px 16px !important;
+    transition: transform 0.14s var(--lexp-ease), background-color 0.16s ease !important;
+}
+body.lexp-enabled .settings-folder {
+    align-items: center !important;
+}
+body.lexp-enabled .settings-folder__icon {
+    width: 38px !important;
+    height: 38px !important;
+    border-radius: 12px !important;
+    background: var(--lexp-surface-hi) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    margin-right: 14px !important;
+    padding: 8px !important;
+    box-sizing: border-box !important;
+}
+body.lexp-enabled .settings-folder__icon > svg,
+body.lexp-enabled .settings-folder__icon > img {
+    width: 22px !important;
+    height: 22px !important;
+}
+body.lexp-enabled .settings-folder__name {
+    font-size: 15px !important;
+    font-weight: 600 !important;
+    color: var(--lexp-ink) !important;
+}
+body.lexp-enabled .settings-param__name {
+    font-size: 14.5px !important;
+    font-weight: 600 !important;
+    color: var(--lexp-ink) !important;
+}
+body.lexp-enabled .settings-param__value {
+    font-size: 13px !important;
+    color: var(--lexp-primary) !important;
+    font-weight: 600 !important;
+}
+body.lexp-enabled .settings-param__descr {
+    font-size: 12px !important;
+    color: var(--lexp-ink-dim) !important;
+    opacity: 1 !important;
+    margin-top: 4px !important;
+}
+body.lexp-enabled .settings-folder.focus,
+body.lexp-enabled .settings-param.focus {
+    background: var(--lexp-primary-container) !important;
+    border-color: transparent !important;
+}
+body.lexp-enabled .settings-param-title {
+    padding: 12px 6px 6px !important;
+}
+body.lexp-enabled .settings-param-title > span {
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    color: var(--lexp-primary) !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+}
+body.lexp-enabled .settings-input__content {
+    background: var(--lexp-bg) !important;
+}
+
+/* Light styling for remaining Lampa rows (Recommendations / Similar) */
+body.lexp-enabled .items-line__title {
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    color: var(--lexp-ink) !important;
+}
+body.lexp-enabled .card__img {
+    border-radius: 16px !important;
+}
+body.lexp-enabled .card__vote {
+    border-radius: 99px !important;
+    padding: 3px 7px !important;
+    font-weight: 700 !important;
+    background: rgba(15, 15, 20, 0.78) !important;
+}
 `;
         var style = document.createElement('style');
         style.id = 'lexp-styles';
@@ -783,7 +1064,26 @@ body.lexp-enabled .full-start__button.view--torrent {
        4. FLOATING BOTTOM NAVIGATION PILL
        ========================================================================== */
     function initBottomNav() {
-        if (document.getElementById('lexp-nav')) return;
+        if (document.getElementById('lexp-dock')) return;
+
+        var dock = document.createElement('div');
+        dock.id = 'lexp-dock';
+
+        var backBtn = document.createElement('button');
+        backBtn.id = 'lexp-back';
+        backBtn.type = 'button';
+        backBtn.setAttribute('aria-label', 'Назад');
+        backBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>';
+        backBtn.addEventListener('click', function () {
+            closeSheet();
+            try {
+                if (Lampa.Controller && typeof Lampa.Controller.back === 'function') {
+                    Lampa.Controller.back();
+                } else if (Lampa.Activity && typeof Lampa.Activity.backward === 'function') {
+                    Lampa.Activity.backward();
+                }
+            } catch (e) {}
+        });
 
         var nav = document.createElement('nav');
         nav.id = 'lexp-nav';
@@ -858,7 +1158,9 @@ body.lexp-enabled .full-start__button.view--torrent {
             nav.appendChild(btn);
         });
 
-        document.body.appendChild(nav);
+        dock.appendChild(backBtn);
+        dock.appendChild(nav);
+        document.body.appendChild(dock);
     }
 
     /* ==========================================================================
@@ -1109,7 +1411,7 @@ body.lexp-enabled .full-start__button.view--torrent {
                 return;
             }
 
-            body.innerHTML = '<div class="lexp-state-msg">Загружаю комменты...</div>';
+            body.innerHTML = '<div class="lexp-state-msg">Загружаю комментарии...</div>';
 
             var cfg = getRezkaSettings();
             var year = (movie.release_date || movie.first_air_date || '').slice(0, 4);
@@ -1255,7 +1557,7 @@ body.lexp-enabled .full-start__button.view--torrent {
                     '</button>' +
                     '<button type="button" class="lexp-btn-sec" data-act="comments">' +
                         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>' +
-                        '<span>Комменты</span>' +
+                        '<span>Отзывы</span>' +
                     '</button>' +
                     '<button type="button" class="lexp-btn-sec" data-act="trailer">' +
                         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>' +
@@ -1269,6 +1571,126 @@ body.lexp-enabled .full-start__button.view--torrent {
                     (desc.length > 140 ? '<button type="button" class="lexp-desc-toggle">Читать полностью</button>' : '') +
                   '</div>'
                 : '');
+
+        // Build Material 3 Expressive Info, Genres, Studios, Directors & Actors
+        var mediaType = movie.name ? 'tv' : 'movie';
+        var countries = Array.isArray(movie.production_countries)
+            ? movie.production_countries.map(function (c) { return c.name || c.iso_3166_1; }).filter(Boolean).join(', ')
+            : '';
+        var budget = movie.budget ? '$ ' + Number(movie.budget).toLocaleString('ru-RU') : '';
+        var origTitle = movie.original_title || movie.original_name || '';
+        var releaseDate = movie.release_date || movie.first_air_date || '';
+
+        var infoCells = [];
+        if (releaseDate) infoCells.push({ label: 'Дата релиза', value: releaseDate });
+        if (countries) infoCells.push({ label: 'Страны', value: countries });
+        if (budget) infoCells.push({ label: 'Бюджет', value: budget });
+        if (origTitle && origTitle !== title) infoCells.push({ label: 'Оригинал', value: origTitle });
+
+        if (infoCells.length) {
+            var infoSec = document.createElement('div');
+            infoSec.className = 'lexp-section';
+            infoSec.innerHTML =
+                '<h3 class="lexp-section__title">Информация</h3>' +
+                '<div class="lexp-info-grid">' +
+                infoCells.map(function (c) {
+                    return '<div class="lexp-info-cell">' +
+                        '<div class="lexp-info-cell__label">' + escapeHtml(c.label) + '</div>' +
+                        '<div class="lexp-info-cell__value">' + escapeHtml(c.value) + '</div>' +
+                    '</div>';
+                }).join('') +
+                '</div>';
+            card.appendChild(infoSec);
+        }
+
+        if (Array.isArray(movie.genres) && movie.genres.length) {
+            var genreSec = document.createElement('div');
+            genreSec.className = 'lexp-section';
+            genreSec.innerHTML = '<h3 class="lexp-section__title">Жанры</h3><div class="lexp-chips-wrap"></div>';
+            var gWrap = genreSec.querySelector('.lexp-chips-wrap');
+            movie.genres.forEach(function (g) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'lexp-tag-btn';
+                btn.textContent = g.name;
+                btn.addEventListener('click', function () {
+                    try {
+                        Lampa.Activity.push({
+                            url: g.url || mediaType,
+                            title: g.name,
+                            component: movie.source === 'cub' ? 'category' : 'category_full',
+                            genres: g.id,
+                            source: movie.source || 'tmdb',
+                            page: 1
+                        });
+                    } catch (err) {}
+                });
+                gWrap.appendChild(btn);
+            });
+            card.appendChild(genreSec);
+        }
+
+        if (Array.isArray(movie.production_companies) && movie.production_companies.length) {
+            var studioSec = document.createElement('div');
+            studioSec.className = 'lexp-section';
+            studioSec.innerHTML = '<h3 class="lexp-section__title">Студии</h3><div class="lexp-chips-wrap"></div>';
+            var sWrap = studioSec.querySelector('.lexp-chips-wrap');
+            movie.production_companies.slice(0, 10).forEach(function (comp) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'lexp-tag-btn';
+                btn.textContent = comp.name;
+                btn.addEventListener('click', function () {
+                    try {
+                        if (Lampa.Router && typeof Lampa.Router.call === 'function') {
+                            Lampa.Router.call('company', Object.assign({}, comp, { card: movie }));
+                        }
+                    } catch (err) {}
+                });
+                sWrap.appendChild(btn);
+            });
+            card.appendChild(studioSec);
+        }
+
+        function appendPersonsSection(secTitle, list, roleFallback) {
+            if (!Array.isArray(list) || !list.length) return;
+            var sec = document.createElement('div');
+            sec.className = 'lexp-section';
+            sec.innerHTML = '<h3 class="lexp-section__title">' + escapeHtml(secTitle) + '</h3><div class="lexp-persons-row"></div>';
+            var row = sec.querySelector('.lexp-persons-row');
+            list.slice(0, 18).forEach(function (person) {
+                var pCard = document.createElement('div');
+                pCard.className = 'lexp-person-card';
+                var name = person.name || '—';
+                var role = person.character || person.job || roleFallback || '';
+                var photo = person.profile_path ? tmdbPoster(person.profile_path, 'w185') : '';
+                var initials = name.split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase();
+                pCard.innerHTML =
+                    (photo
+                        ? '<img class="lexp-person-card__photo" loading="lazy" decoding="async" src="' + escapeHtml(photo) + '" alt="" />'
+                        : '<div class="lexp-person-card__photo">' + escapeHtml(initials) + '</div>') +
+                    '<div class="lexp-person-card__name">' + escapeHtml(name) + '</div>' +
+                    (role ? '<div class="lexp-person-card__role">' + escapeHtml(role) + '</div>' : '');
+                pCard.addEventListener('click', function () {
+                    try {
+                        if (Lampa.Router && typeof Lampa.Router.call === 'function') {
+                            Lampa.Router.call('actor', person);
+                        }
+                    } catch (err) {}
+                });
+                row.appendChild(pCard);
+            });
+            card.appendChild(sec);
+        }
+
+        var personsData = (e.data && e.data.persons) ? e.data.persons : null;
+        if (personsData) {
+            var directors = Array.isArray(personsData.crew)
+                ? personsData.crew.filter(function (m) { return m.job === 'Director'; })
+                : [];
+            appendPersonsSection('Режиссёры', directors, 'Режиссёр');
+            appendPersonsSection('Актёры', personsData.cast || [], '');
+        }
 
         // Hide original TV card header, keep its hidden buttons for Online Mod / Trailer compatibility
         startEl.find('.full-start-new__body, .full-start__body').hide();
